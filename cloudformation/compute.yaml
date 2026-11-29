@@ -159,3 +159,11 @@ Outputs:
     Value: !Ref ApplicationLoadBalancer
     Export:
       Name: !Sub '${EnvironmentName}-ALBArn'
+
+  TargetGroupArn:
+    Description: ARN of the Webserver Target Group
+    Value: !Ref WebserverTargetGroup
+
+  HTTPListenerArn:
+    Description: ARN of the ALB HTTP Listener
+    Value: !Ref HTTPListener

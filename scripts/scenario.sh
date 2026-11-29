@@ -68,8 +68,8 @@ IFS='|' read -r ID PROBLEM PROBLEM_REPORT <<< "$SELECTED"
 aws_cli() {
     aws --profile "$AWS_PROFILE" \
         --region "$AWS_REGION" \
-        --no-cli-pager "$@"
-#        >/dev/null 2>&1
+        --no-cli-pager "$@" \
+        >/dev/null 2>&1
 }
 
 # Scenarios
@@ -230,6 +230,184 @@ inject_10() {
         --comment "Troubleshooting scenario injection"
 }
 
+inject_11() {
+    INSTANCE_ID=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-compute" \
+        --query "Stacks[0].Outputs[?OutputKey=='WebserverInstanceId'].OutputValue | [0]" \
+        --output text)
+
+    aws_cli ec2 stop-instances \
+        --instance-ids "$INSTANCE_ID"
+}
+
+inject_12() {
+    INSTANCE_ID=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-compute" \
+        --query "Stacks[0].Outputs[?OutputKey=='WebserverInstanceId'].OutputValue | [0]" \
+        --output text)
+
+    aws_cli ssm send-command \
+        --instance-ids "$INSTANCE_ID" \
+        --document-name "AWS-RunShellScript" \
+        --parameters 'commands=["echo \"InvalidDirective On\" >> /etc/apache2/apache2.conf", "systemctl restart apache2"]' \
+        --comment "Troubleshooting scenario injection"
+}
+
+inject_13() {
+    TARGET_GROUP_ARN=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-compute" \
+        --query "Stacks[0].Outputs[?OutputKey=='TargetGroupArn'].OutputValue | [0]" \
+        --output text)
+
+    INSTANCE_ID=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-compute" \
+        --query "Stacks[0].Outputs[?OutputKey=='WebserverInstanceId'].OutputValue | [0]" \
+        --output text)
+
+    aws_cli elbv2 deregister-targets \
+        --target-group-arn "$TARGET_GROUP_ARN" \
+        --targets "Id=$INSTANCE_ID,Port=80"
+
+    aws_cli elbv2 register-targets \
+        --target-group-arn "$TARGET_GROUP_ARN" \
+        --targets "Id=$INSTANCE_ID,Port=8080"
+}
+
+inject_14() {
+    TARGET_GROUP_ARN=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-compute" \
+        --query "Stacks[0].Outputs[?OutputKey=='TargetGroupArn'].OutputValue | [0]" \
+        --output text)
+
+    aws_cli elbv2 modify-target-group \
+        --target-group-arn "$TARGET_GROUP_ARN" \
+        --health-check-path /invalid-health-check
+}
+
+inject_15() {
+    LISTENER_ARN=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-compute" \
+        --query "Stacks[0].Outputs[?OutputKey=='HTTPListenerArn'].OutputValue | [0]" \
+        --output text)
+
+    aws_cli elbv2 delete-listener \
+        --listener-arn "$LISTENER_ARN"
+}
+
+inject_16() {
+    ALB_ARN=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-compute" \
+        --query "Stacks[0].Outputs[?OutputKey=='ALBArn'].OutputValue | [0]" \
+        --output text)
+
+    LISTENER_ARN=$(aws_cli elbv2 describe-listeners \
+        --load-balancer-arn "$ALB_ARN" \
+        --query "Listeners[?Port==\`80\`].ListenerArn | [0]" \
+        --output text)
+
+    aws_cli elbv2 modify-listener \
+        --listener-arn "$LISTENER_ARN" \
+        --default-actions Type=fixed-response,FixedResponseConfig='{StatusCode=503,ContentType=text/plain,MessageBody="Service unavailable"}'
+}
+
+inject_17() {
+    HOSTED_ZONE_ID=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-dns" \
+        --query "Stacks[0].Parameters[?ParameterKey=='HostedZoneId'].ParameterValue | [0]" \
+        --output text)
+
+    ROOT_DOMAIN=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-dns" \
+        --query "Stacks[0].Outputs[?OutputKey=='RootDomain'].OutputValue | [0]" \
+        --output text)
+
+    RECORD=$(aws_cli route53 list-resource-record-sets \
+        --hosted-zone-id "$HOSTED_ZONE_ID" \
+        --query "ResourceRecordSets[?Name=='${ROOT_DOMAIN}.'] | [?Type=='A'] | [0]" \
+        --output json)
+
+    aws_cli route53 change-resource-record-sets \
+        --hosted-zone-id "$HOSTED_ZONE_ID" \
+        --change-batch "{\"Changes\":[{\"Action\":\"DELETE\",\"ResourceRecordSet\":$RECORD}]}"
+}
+
+inject_18() {
+    HOSTED_ZONE_ID=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-dns" \
+        --query "Stacks[0].Parameters[?ParameterKey=='HostedZoneId'].ParameterValue | [0]" \
+        --output text)
+
+    ROOT_DOMAIN=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-dns" \
+        --query "Stacks[0].Outputs[?OutputKey=='RootDomain'].OutputValue | [0]" \
+        --output text)
+
+    aws_cli route53 change-resource-record-sets \
+        --hosted-zone-id "$HOSTED_ZONE_ID" \
+        --change-batch "{
+            \"Changes\": [{
+                \"Action\": \"UPSERT\",
+                \"ResourceRecordSet\": {
+                    \"Name\": \"$ROOT_DOMAIN\",
+                    \"Type\": \"A\",
+                    \"TTL\": 60,
+                    \"ResourceRecords\": [{
+                        \"Value\": \"192.0.2.1\"
+                    }]
+                }
+            }]
+        }"
+}
+
+inject_19() {
+    ALB_ARN=$(aws_cli cloudformation describe-stacks \
+        --stack-name "networking-lab-compute" \
+        --query "Stacks[0].Outputs[?OutputKey=='ALBArn'].OutputValue | [0]" \
+        --output text)
+
+    LISTENER_ARN=$(aws_cli elbv2 describe-listeners \
+        --load-balancer-arn "$ALB_ARN" \
+        --query 'Listeners[?Port==`443`].ListenerArn | [0]' \
+        --output text)
+
+    aws_cli elbv2 delete-listener \
+        --listener-arn "$LISTENER_ARN"
+}
+
+inject_20() {
+    NACL_ID=$(aws_cli cloudformation describe-stacks \
+        --stack-name "$NETWORK_STACK" \
+        --query "Stacks[0].Outputs[?OutputKey=='PrivateNetworkAclId'].OutputValue | [0]" \
+        --output text)
+
+    aws_cli ec2 delete-network-acl-entry \
+        --network-acl-id "$NACL_ID" \
+        --rule-number 100 \
+        --ingress
+
+    aws_cli ec2 delete-network-acl-entry \
+        --network-acl-id "$NACL_ID" \
+        --rule-number 110 \
+        --ingress
+}
+
+inject_21() {
+    NACL_ID=$(aws_cli cloudformation describe-stacks \
+        --stack-name "$NETWORK_STACK" \
+        --query "Stacks[0].Outputs[?OutputKey=='PrivateNetworkAclId'].OutputValue | [0]" \
+        --output text)
+
+    aws_cli ec2 delete-network-acl-entry \
+        --network-acl-id "$NACL_ID" \
+        --rule-number 100 \
+        --egress
+
+    aws_cli ec2 delete-network-acl-entry \
+        --network-acl-id "$NACL_ID" \
+        --rule-number 110 \
+        --egress
+}
+
 
 # Inject selected scenario
 echo ""
@@ -251,8 +429,6 @@ fi
 # Display customer report
 echo ""
 echo "Scenario successfully deployed."
-echo ""
-echo "Scenario: $ID"
 echo ""
 echo "CUSTOMER REPORT"
 echo "----------------------------------------"

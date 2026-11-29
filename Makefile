@@ -9,7 +9,7 @@ AWS_PROFILE ?= aws-dev
 AWS_REGION ?= us-east-1
 
 .PHONY: login validate status delete delete-all list-stacks outputs ssm deploy-compute deploy-dns deploy-network deploy-security \
-scenario scenario-list scenarios
+deploy-all scenario scenario-list scenarios
 
 login:
 	aws sso login --profile $(AWS_PROFILE)
@@ -33,14 +33,6 @@ status:
 		--region $(AWS_REGION) \
         --query "Stacks[0].StackStatus" \
         --output text \
-		--no-cli-pager
-
-delete:
-	@test -n "$(STACK)" || (echo "Error: STACK is missing"; exit 1)
-	aws cloudformation delete-stack \
-		--stack-name networking-lab-$(STACK) \
-		--profile $(AWS_PROFILE) \
-		--region $(AWS_REGION) \
 		--no-cli-pager
 
 list-stacks:
@@ -107,6 +99,24 @@ deploy-dns:
 		--profile $(AWS_PROFILE) \
 		--region $(AWS_REGION) \
 		--parameter-overrides DomainName=$(DOMAIN_NAME) HostedZoneId=$(HOSTED_ZONE_ID) \
+		--no-cli-pager
+
+deploy-all:
+	@echo "Deploying AWS Networking Lab stacks..."
+	@echo ""
+	@$(MAKE) deploy-network
+	@$(MAKE) deploy-security
+	@$(MAKE) deploy-compute
+	@$(MAKE) deploy-dns
+	@echo ""
+	@echo "All AWS Networking Lab stacks deployed successfully."
+
+delete:
+	@test -n "$(STACK)" || (echo "Error: STACK is missing"; exit 1)
+	aws cloudformation delete-stack \
+		--stack-name networking-lab-$(STACK) \
+		--profile $(AWS_PROFILE) \
+		--region $(AWS_REGION) \
 		--no-cli-pager
 
 delete-all:
