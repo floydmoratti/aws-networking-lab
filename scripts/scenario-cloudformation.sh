@@ -4,7 +4,7 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCENARIO_FILE="$PROJECT_DIR/scenarios/scenarios.txt"
+SCENARIO_FILE="$PROJECT_DIR/scripts/scenarios.txt"
 
 AWS_PROFILE="${AWS_PROFILE:-aws-dev}"
 AWS_REGION="${AWS_REGION:-us-east-1}"

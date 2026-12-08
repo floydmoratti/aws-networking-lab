@@ -17,6 +17,8 @@ login:
 verify:
 	aws sts get-caller-identity --profile $(AWS_PROFILE)
 
+
+# Cloudformation
 validate:
 	@test -n "$(STACK)" || (echo "Error: STACK is missing"; exit 1)
 	aws cloudformation validate-template \
@@ -66,7 +68,6 @@ deploy-network:
 		--stack-name networking-lab-network \
 		--profile $(AWS_PROFILE) \
 		--region $(AWS_REGION) \
-		--parameter-overrides EnableNatGateway=$(ENABLE_NAT) \
 		--no-cli-pager
 
 deploy-security:
@@ -172,7 +173,7 @@ delete-all:
 
 # Troubleshooting scenarios
 scenario:
-	@bash scripts/scenario.sh $(or $(SCENARIO),random)
+	@bash scripts/scenario-cloudformation.sh $(or $(SCENARIO),random)
 
 scenario-list scenarios:
-	@bash scripts/scenario.sh list
+	@bash scripts/scenario-cloudformation.sh list

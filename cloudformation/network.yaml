@@ -6,20 +6,6 @@ Parameters:
     Type: String
     Default: networking-lab
     Description: Name used to identify project resources
-    
-  EnableNatGateway:
-    Type: String
-    Default: 'true'
-    AllowedValues:
-      - 'true'
-      - 'false'
-    Description: Enable or disable the NAT Gateway
-
-
-Conditions:
-  CreateNatGateway: !Equals
-    - !Ref EnableNatGateway
-    - 'true'
 
 
 Resources:
@@ -142,7 +128,6 @@ Resources:
   
   PrivateDefaultRoute:
     Type: AWS::EC2::Route
-    Condition: CreateNatGateway
     Properties:
       RouteTableId: !Ref PrivateRouteTable
       DestinationCidrBlock: 0.0.0.0/0
@@ -339,7 +324,6 @@ Resources:
   # NAT Gateway Elastic IP
   NatGatewayEIP:
     Type: AWS::EC2::EIP
-    Condition: CreateNatGateway
     Properties:
       Domain: vpc
       Tags:
@@ -349,7 +333,6 @@ Resources:
   # NAT Gateway
   NatGateway:
     Type: AWS::EC2::NatGateway
-    Condition: CreateNatGateway
     DependsOn:
       - PublicDefaultRoute
       - PublicSubnetARouteTableAssociation
@@ -399,12 +382,10 @@ Outputs:
     Value: !Ref LabInternetGateway
   
   NatGatewayId:
-    Condition: CreateNatGateway
     Description: ID of the NAT Gateway
     Value: !Ref NatGateway
 
   NatGatewayPublicIp:
-    Condition: CreateNatGateway
     Description: Public IP address of the NAT Gateway
     Value: !GetAtt NatGatewayEIP.PublicIp
   
