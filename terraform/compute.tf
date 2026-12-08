@@ -123,7 +123,7 @@ resource "aws_lb_listener" "http" {
 
 resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.web.arn
-  port              = 80
+  port              = 443
   protocol          = "HTTPS"
   certificate_arn   = var.certificate_arn
 

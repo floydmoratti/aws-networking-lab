@@ -48,6 +48,20 @@ resource "aws_vpc_security_group_ingress_rule" "web_server_http_from_alb" {
   ip_protocol                  = "tcp"
 }
 
+resource "aws_vpc_security_group_egress_rule" "alb_all_outbound" {
+  security_group_id = aws_security_group.alb.id
+  description       = "Allow all outbound traffic"
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "-1"
+}
+
+resource "aws_vpc_security_group_egress_rule" "web_server_all_outbound" {
+  security_group_id = aws_security_group.web_server.id
+  description       = "Allow all outbound traffic"
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "-1"
+}
+
 # IAM Roles
 resource "aws_iam_role" "ec2" {
   name        = "${var.environment_name}-ec2-role"
