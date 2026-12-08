@@ -12,7 +12,8 @@ resource "aws_instance" "web_server" {
   vpc_security_group_ids = [
     aws_security_group.web_server.id
   ]
-  iam_instance_profile = aws_iam_instance_profile.ec2.name
+  iam_instance_profile        = aws_iam_instance_profile.ec2.name
+  user_data_replace_on_change = true
 
   metadata_options {
     http_endpoint = "enabled"

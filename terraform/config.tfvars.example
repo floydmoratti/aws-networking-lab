@@ -1,6 +1,5 @@
 environment_name   = "networking-lab"
 aws_region         = "us-east-1"
-enable_nat_gateway = true
 
 domain_name     = "example.com"
 hosted_zone_id  = ""

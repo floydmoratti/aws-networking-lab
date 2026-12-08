@@ -16,12 +16,6 @@ variable "environment_name" {
   default     = "networking-lab"
 }
 
-variable "enable_nat_gateway" {
-  description = "Whether to create a NAT Gateway"
-  type        = bool
-  default     = false
-}
-
 variable "instance_type" {
   description = "EC2 instance type for the web server"
   type        = string

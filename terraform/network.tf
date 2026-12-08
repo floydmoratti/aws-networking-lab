@@ -94,10 +94,9 @@ resource "aws_route" "public_default" {
 }
 
 resource "aws_route" "private_default" {
-  count                  = var.enable_nat_gateway ? 1 : 0
   route_table_id         = aws_route_table.private.id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.nat[0].id
+  nat_gateway_id         = aws_nat_gateway.nat.id
 }
 
 resource "aws_route_table_association" "public_a" {
@@ -242,16 +241,41 @@ resource "aws_network_acl_rule" "outbound_dns_tcp" {
 resource "aws_network_acl_association" "private_a" {
   network_acl_id = aws_network_acl.private.id
   subnet_id      = aws_subnet.private_a.id
+
+  depends_on = [
+    aws_network_acl_rule.inbound_http_from_public_a,
+    aws_network_acl_rule.inbound_http_from_public_b,
+    aws_network_acl_rule.inbound_ephemeral_tcp,
+    aws_network_acl_rule.inbound_ephemeral_udp,
+    aws_network_acl_rule.outbound_ephemeral_to_public_a,
+    aws_network_acl_rule.outbound_ephemeral_to_public_b,
+    aws_network_acl_rule.outbound_http,
+    aws_network_acl_rule.outbound_https,
+    aws_network_acl_rule.outbound_dns_udp,
+    aws_network_acl_rule.outbound_dns_tcp
+  ]
 }
 
 resource "aws_network_acl_association" "private_b" {
   network_acl_id = aws_network_acl.private.id
   subnet_id      = aws_subnet.private_b.id
+
+  depends_on = [
+    aws_network_acl_rule.inbound_http_from_public_a,
+    aws_network_acl_rule.inbound_http_from_public_b,
+    aws_network_acl_rule.inbound_ephemeral_tcp,
+    aws_network_acl_rule.inbound_ephemeral_udp,
+    aws_network_acl_rule.outbound_ephemeral_to_public_a,
+    aws_network_acl_rule.outbound_ephemeral_to_public_b,
+    aws_network_acl_rule.outbound_http,
+    aws_network_acl_rule.outbound_https,
+    aws_network_acl_rule.outbound_dns_udp,
+    aws_network_acl_rule.outbound_dns_tcp
+  ]
 }
 
 # Elastic IP & NAT Gateway
 resource "aws_eip" "nat" {
-  count  = var.enable_nat_gateway ? 1 : 0
   domain = "vpc"
 
   tags = merge(local.common_tags, {
@@ -260,8 +284,7 @@ resource "aws_eip" "nat" {
 }
 
 resource "aws_nat_gateway" "nat" {
-  count         = var.enable_nat_gateway ? 1 : 0
-  allocation_id = aws_eip.nat[0].id
+  allocation_id = aws_eip.nat.id
   subnet_id     = aws_subnet.public_a.id
 
   depends_on = [
